@@ -38,6 +38,20 @@ export interface IStorage {
   // Alerts
   getLowStockAlerts(): Promise<LowStockAlert[]>;
   getExpirationAlerts(): Promise<ExpirationAlert[]>;
+
+  // Reports
+  getTopSellingProducts(limit?: number): Promise<Array<{
+    id: string;
+    name: string;
+    quantity: number;
+    revenue: number;
+  }>>;
+  getSalesReport(startDate?: Date, endDate?: Date): Promise<{
+    totalSales: number;
+    totalRevenue: number;
+    averageTicket: number;
+  }>;
+  getInventoryValue(): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
@@ -284,6 +298,68 @@ export class MemStorage implements IStorage {
         };
       })
       .sort((a, b) => a.daysUntilExpiration - b.daysUntilExpiration);
+  }
+
+  // Reports
+  async getTopSellingProducts(limit: number = 10): Promise<Array<{
+    id: string;
+    name: string;
+    quantity: number;
+    revenue: number;
+  }>> {
+    const productSales: Record<string, { name: string; quantity: number; revenue: number }> = {};
+    
+    const allSaleItems = Array.from(this.saleItems.values());
+    allSaleItems.forEach(item => {
+      if (!productSales[item.productId]) {
+        productSales[item.productId] = {
+          name: item.productName,
+          quantity: 0,
+          revenue: 0,
+        };
+      }
+      productSales[item.productId].quantity += item.quantity;
+      productSales[item.productId].revenue += parseFloat(item.subtotal);
+    });
+
+    return Object.entries(productSales)
+      .map(([id, data]) => ({ id, ...data }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, limit);
+  }
+
+  async getSalesReport(startDate?: Date, endDate?: Date): Promise<{
+    totalSales: number;
+    totalRevenue: number;
+    averageTicket: number;
+  }> {
+    let sales = Array.from(this.sales.values());
+    
+    if (startDate || endDate) {
+      sales = sales.filter(sale => {
+        const saleDate = new Date(sale.createdAt);
+        if (startDate && saleDate < startDate) return false;
+        if (endDate && saleDate > endDate) return false;
+        return true;
+      });
+    }
+
+    const totalSales = sales.length;
+    const totalRevenue = sales.reduce((sum, sale) => sum + parseFloat(sale.total), 0);
+    const averageTicket = totalSales > 0 ? totalRevenue / totalSales : 0;
+
+    return {
+      totalSales,
+      totalRevenue,
+      averageTicket,
+    };
+  }
+
+  async getInventoryValue(): Promise<number> {
+    const products = Array.from(this.products.values());
+    return products.reduce((sum, product) => {
+      return sum + (parseFloat(product.price) * product.stock);
+    }, 0);
   }
 }
 

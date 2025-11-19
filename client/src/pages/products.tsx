@@ -96,6 +96,8 @@ export default function Products() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/low-stock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/expiration"] });
       toast({ title: "Producto creado exitosamente" });
       setIsDialogOpen(false);
       form.reset();
@@ -111,6 +113,8 @@ export default function Products() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/low-stock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/expiration"] });
       toast({ title: "Producto actualizado exitosamente" });
       setIsDialogOpen(false);
       setEditingProduct(null);

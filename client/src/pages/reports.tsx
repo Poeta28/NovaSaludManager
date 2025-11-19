@@ -2,59 +2,48 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, TrendingUp, Package } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Product, Sale, SaleWithItems, Category } from "@shared/schema";
+import type { Category } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 
+interface TopSellingProduct {
+  id: string;
+  name: string;
+  quantity: number;
+  revenue: number;
+}
+
+interface SalesReport {
+  totalSales: number;
+  totalRevenue: number;
+  averageTicket: number;
+}
+
+interface InventoryValueResponse {
+  value: number;
+}
+
 export default function Reports() {
-  const { data: products, isLoading: productsLoading } = useQuery<Product[]>({
-    queryKey: ["/api/products"],
+  const { data: topProducts, isLoading: topProductsLoading } = useQuery<TopSellingProduct[]>({
+    queryKey: ["/api/reports/top-selling"],
   });
 
-  const { data: sales, isLoading: salesLoading } = useQuery<SaleWithItems[]>({
-    queryKey: ["/api/sales"],
+  const { data: salesReport, isLoading: salesReportLoading } = useQuery<SalesReport>({
+    queryKey: ["/api/reports/sales-summary"],
+  });
+
+  const { data: inventoryValueData, isLoading: inventoryLoading } = useQuery<InventoryValueResponse>({
+    queryKey: ["/api/reports/inventory-value"],
   });
 
   const { data: categories } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
   });
 
-  const getTopProducts = () => {
-    if (!sales) return [];
-    
-    const productSales: Record<string, { name: string; quantity: number; revenue: number }> = {};
-    
-    sales.forEach(sale => {
-      sale.items?.forEach(item => {
-        if (!productSales[item.productId]) {
-          productSales[item.productId] = {
-            name: item.productName,
-            quantity: 0,
-            revenue: 0,
-          };
-        }
-        productSales[item.productId].quantity += item.quantity;
-        productSales[item.productId].revenue += parseFloat(item.subtotal);
-      });
-    });
+  const { data: products } = useQuery<any[]>({
+    queryKey: ["/api/products"],
+  });
 
-    return Object.entries(productSales)
-      .map(([id, data]) => ({ id, ...data }))
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 10);
-  };
-
-  const getInventoryValue = () => {
-    if (!products) return 0;
-    return products.reduce((sum, product) => {
-      return sum + (parseFloat(product.price) * product.stock);
-    }, 0);
-  };
-
-  const topProducts = getTopProducts();
-  const inventoryValue = getInventoryValue();
-  const totalRevenue = sales?.reduce((sum, sale) => sum + parseFloat(sale.total), 0) || 0;
-
-  if (productsLoading || salesLoading) {
+  if (topProductsLoading || salesReportLoading || inventoryLoading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-9 w-48" />
@@ -83,10 +72,10 @@ export default function Reports() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold font-mono text-green-600" data-testid="text-report-revenue">
-              S/ {totalRevenue.toFixed(2)}
+              S/ {salesReport?.totalRevenue.toFixed(2) || "0.00"}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              De {sales?.length || 0} ventas
+              De {salesReport?.totalSales || 0} ventas
             </p>
           </CardContent>
         </Card>
@@ -98,7 +87,7 @@ export default function Reports() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold font-mono text-blue-600" data-testid="text-inventory-value">
-              S/ {inventoryValue.toFixed(2)}
+              S/ {inventoryValueData?.value.toFixed(2) || "0.00"}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               En {products?.length || 0} productos
@@ -108,15 +97,15 @@ export default function Reports() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <p className="text-sm font-medium text-muted-foreground">Categorías</p>
+            <p className="text-sm font-medium text-muted-foreground">Ticket Promedio</p>
             <BarChart3 className="w-4 h-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold font-mono text-purple-600" data-testid="text-categories-count">
-              {categories?.length || 0}
+            <div className="text-3xl font-bold font-mono text-purple-600" data-testid="text-avg-ticket">
+              S/ {salesReport?.averageTicket.toFixed(2) || "0.00"}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Categorías activas
+              Por venta
             </p>
           </CardContent>
         </Card>
@@ -129,7 +118,7 @@ export default function Reports() {
             <CardDescription>Top 10 productos por cantidad vendida</CardDescription>
           </CardHeader>
           <CardContent>
-            {topProducts.length === 0 ? (
+            {!topProducts || topProducts.length === 0 ? (
               <div className="text-center py-8">
                 <BarChart3 className="w-12 h-12 mx-auto text-muted-foreground mb-3 opacity-50" />
                 <p className="text-sm text-muted-foreground">No hay datos de ventas</p>
@@ -137,7 +126,7 @@ export default function Reports() {
             ) : (
               <div className="space-y-3">
                 {topProducts.map((product, index) => (
-                  <div key={product.id} className="flex items-center justify-between p-3 rounded-md bg-muted/50">
+                  <div key={product.id} className="flex items-center justify-between p-3 rounded-md bg-muted/50" data-testid={`top-product-${index}`}>
                     <div className="flex items-center gap-3 flex-1">
                       <Badge variant="outline" className="w-8 h-8 flex items-center justify-center">
                         {index + 1}
@@ -172,12 +161,12 @@ export default function Reports() {
               </div>
             ) : (
               <div className="space-y-3">
-                {categories.map(category => {
+                {categories.map((category, index) => {
                   const categoryProducts = products?.filter(p => p.categoryId === category.id) || [];
                   const totalStock = categoryProducts.reduce((sum, p) => sum + p.stock, 0);
                   
                   return (
-                    <div key={category.id} className="flex items-center justify-between p-3 rounded-md bg-muted/50">
+                    <div key={category.id} className="flex items-center justify-between p-3 rounded-md bg-muted/50" data-testid={`category-report-${index}`}>
                       <div>
                         <p className="font-medium text-sm">{category.name}</p>
                         <p className="text-xs text-muted-foreground">

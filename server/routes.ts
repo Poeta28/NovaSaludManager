@@ -208,6 +208,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Reports Routes
+  app.get("/api/reports/top-selling", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const topProducts = await storage.getTopSellingProducts(limit);
+      res.json(topProducts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch top selling products" });
+    }
+  });
+
+  app.get("/api/reports/sales-summary", async (req, res) => {
+    try {
+      const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
+      const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+      const report = await storage.getSalesReport(startDate, endDate);
+      res.json(report);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sales report" });
+    }
+  });
+
+  app.get("/api/reports/inventory-value", async (_req, res) => {
+    try {
+      const value = await storage.getInventoryValue();
+      res.json({ value });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inventory value" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

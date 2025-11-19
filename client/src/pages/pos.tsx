@@ -34,6 +34,8 @@ export default function POS() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sales"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/low-stock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/expiration"] });
       toast({ title: "Venta completada exitosamente" });
       setCart([]);
       setSearchTerm("");
